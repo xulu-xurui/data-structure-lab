@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>哈夫曼编码 · 动画演示</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{height:100vh;display:flex;flex-direction:column;background:#0d1117;color:#e6edf3;
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;overflow:hidden}
+  header{height:54px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid #21262d;background:#0f151c}
+  header h1{font-size:16px;color:#79c0ff;margin-right:auto;font-weight:600}
+  header h1 span{font-size:12px;color:#8b949e;font-weight:400;margin-left:10px}
+  button{background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:7px;padding:6px 12px;
+    font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{background:#1f2937}
+  button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+  main{flex:1;display:flex;min-height:0}
+  #stage{flex:1;position:relative}
+  svg{width:100%;height:100%}
+  aside{width:330px;border-left:1px solid #21262d;padding:18px;background:#0f151c;overflow:auto}
+  aside h2{font-size:13px;color:#8b949e;font-weight:400;letter-spacing:1px;margin-bottom:10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:7px 6px;border-bottom:1px solid #21262d;text-align:left}
+  th{color:#8b949e;font-weight:400;font-size:12px}
+  td.code{font-family:Consolas,monospace;color:#7ee787;font-size:14px}
+  #wpl{margin-top:14px;padding:10px 12px;border-radius:9px;background:#161b22;border:1px solid #30363d;
+    font-size:13px;line-height:1.9;color:#c9d1d9}
+  #wpl b{color:#ffd479}
+  #msg{position:absolute;left:18px;top:14px;font-size:14px;color:#8b949e;line-height:1.8;max-width:520px}
+  #msg b{color:#79c0ff}
+  .fade{transition:opacity .45s, transform .45s}
+</style>
+</head>
+<body>
+<header>
+  <h1>哈夫曼编码 · 动画演示<span>每一步选出权值最小的两个合并</span></h1>
+  <button id="prev">上一步</button>
+  <button id="next">下一步</button>
+  <button id="auto">自动播放</button>
+  <button id="reset">重来</button>
+</header>
+<main>
+  <div id="stage">
+    <svg id="map" viewBox="0 0 900 620"></svg>
+    <div id="msg"></div>
+  </div>
+  <aside>
+    <h2>编码表</h2>
+    <table id="tbl">
+      <tr><th>符号</th><th>权值</th><th>编码</th><th>码长</th></tr>
+    </table>
+    <div id="wpl">WPL = Σ(权值 × 码长)<br><span id="wplv">—</span></div>
+  </aside>
+</main>
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('map');
+
+// 最终树的布局（手工定位，保证合并过程与最终形态一致）
+var N={
+  n2 :{id:'n2', w:2, x:150, y:480, leaf:true},
+  n4 :{id:'n4', w:4, x:330, y:480, leaf:true},
+  n6 :{id:'n6', w:6, x:240, y:350},
+  n5 :{id:'n5', w:5, x:520, y:480, leaf:true},
+  n11:{id:'n11',w:11,x:380, y:230},
+  n7 :{id:'n7', w:7, x:700, y:480, leaf:true},
+  n18:{id:'n18',w:18,x:540, y:110}
+};
+var E=[
+  {a:'n6', b:'n2', bit:'0', step:1},
+  {a:'n6', b:'n4', bit:'1', step:1},
+  {a:'n11',b:'n6', bit:'0', step:2},
+  {a:'n11',b:'n5', bit:'1', step:2},
+  {a:'n18',b:'n7', bit:'0', step:3},
+  {a:'n18',b:'n11',bit:'1', step:3}
+];
+var STEPS=[
+  {n:'n2',s:0},{n:'n4',s:0},{n:'n5',s:0},{n:'n7',s:0},
+  {n:'n6',s:1},{n:'n11',s:2},{n:'n18',s:3}
+];
+var MSG=[
+ '<b>第 0 步</b>　四个待编码符号，权值分别是 2、4、5、7。权值越大表示出现得越频繁，应该让它靠近根、编码更短。',
+ '<b>第 1 步</b>　挑出最小的两个 <b>2</b> 和 <b>4</b>，合并成新结点 <b>6</b>。森林变成 {5, 6, 7}。',
+ '<b>第 2 步</b>　继续挑最小的两个 <b>5</b> 和 <b>6</b>，合并成 <b>11</b>。森林变成 {7, 11}。',
+ '<b>第 3 步</b>　最后 <b>7</b> 和 <b>11</b> 合并成根 <b>18</b>，哈夫曼树构造完成。',
+ '<b>第 4 步</b>　约定左分支为 0、右分支为 1，从根走到叶子就得到每个符号的编码。'
+];
+
+var step=0, playing=false, timer=null;
+var gEdges,gNodes,gBits;
+
+function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+
+function render(){
+  svg.innerHTML='';
+  // 连线
+  E.forEach(function(e){
+    if(step<e.step) return;
+    var A=N[e.a],B=N[e.b];
+    var p=el('path',{d:'M '+A.x+' '+A.y+' L '+B.x+' '+B.y,stroke:'#3d5a80','stroke-width':3,
+      'stroke-linecap':'round',fill:'none','class':'fade'});
+    svg.appendChild(p);
+    if(step>=4){
+      var mx=(A.x+B.x)/2,my=(A.y+B.y)/2;
+      var t=el('text',{x:mx+14,y:my-8,'font-size':16,fill:'#7ee787','font-family':'Consolas,monospace','font-weight':'bold'});
+      t.textContent=e.bit; svg.appendChild(t);
+    }
+  });
+  // 结点
+  STEPS.forEach(function(s){
+    if(step<s.s) return;
+    var n=N[s.n];
+    var isNew=(s.s===step&&step>0);
+    var g=el('g',{});
+    if(step>=4&&n.leaf){
+      var hl=el('path',{d:'',stroke:'#ffd479'});
+    }
+    g.appendChild(el('circle',{cx:n.x,cy:n.y,r:n.leaf?30:26,
+      fill:n.leaf?'#1f6feb':'#2f7a5a', stroke:isNew?'#ffd479':'#4a6580','stroke-width':isNew?4:2}));
+    var t=el('text',{x:n.x,y:n.y+7,'text-anchor':'middle','font-size':20,'font-weight':'bold',fill:'#fff'});
+    t.textContent=n.w; g.appendChild(t);
+    svg.appendChild(g);
+  });
+  document.getElementById('msg').innerHTML=MSG[Math.min(step,4)];
+  updateTable();
+}
+
+function pathOf(id){
+  // 从根往下找编码
+  var codes={n7:'0',n11:'1',n6:'10',n5:'11',n2:'100',n4:'101'};
+  return codes[id]||'';
+}
+function updateTable(){
+  var tbl=document.getElementById('tbl');
+  tbl.innerHTML='<tr><th>符号</th><th>权值</th><th>编码</th><th>码长</th></tr>';
+  var order=[['2',2,'n2','100'],['4',4,'n4','101'],['5',5,'n5','11'],['7',7,'n7','0']];
+  var wpl=0;
+  order.forEach(function(o){
+    var code=step>=4?o[3]:'—';
+    if(step>=4) wpl+=o[1]*o[3].length;
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+o[0]+'</td><td>'+o[1]+'</td><td class="code">'+code+'</td><td>'+(step>=4?o[3].length:'—')+'</td>';
+    tbl.appendChild(tr);
+  });
+  document.getElementById('wplv').innerHTML = step>=4
+    ? '<b>2×3 + 4×3 + 5×2 + 7×1 = 35</b>'
+    : '（构造完成后显示）';
+}
+
+function go(n){ step=Math.max(0,Math.min(4,n)); render(); }
+
+document.getElementById('next').addEventListener('click',function(){ go(step+1); });
+document.getElementById('prev').addEventListener('click',function(){ go(step-1); });
+document.getElementById('reset').addEventListener('click',function(){ stopAuto(); go(0); });
+function stopAuto(){ playing=false; clearInterval(timer); document.getElementById('auto').classList.remove('on'); document.getElementById('auto').textContent='自动播放'; }
+document.getElementById('auto').addEventListener('click',function(){
+  if(playing){ stopAuto(); return; }
+  playing=true; this.classList.add('on'); this.textContent='暂停';
+  if(step>=4) go(0);
+  timer=setInterval(function(){ if(step>=4){ stopAuto(); return; } go(step+1); },1400);
+});
+
+window.__go=go;
+go(0);
+})();
+</script>
+</body>
+</html>
