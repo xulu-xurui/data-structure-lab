@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prim 与 Kruskal · 最小生成树动画演示</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{height:100vh;display:flex;flex-direction:column;background:#0d1117;color:#e6edf3;
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;overflow:hidden}
+  header{height:54px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid #21262d;background:#0f151c}
+  header h1{font-size:16px;color:#79c0ff;margin-right:auto;font-weight:600}
+  header h1 span{font-size:12px;color:#8b949e;font-weight:400;margin-left:10px}
+  button{background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:7px;padding:6px 12px;
+    font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{background:#1f2937}
+  button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+  main{flex:1;display:flex;min-height:0}
+  #stage{flex:1;position:relative}
+  svg{width:100%;height:100%}
+  aside{width:400px;border-left:1px solid #21262d;padding:16px 18px;background:#0f151c;overflow:auto}
+  aside h2{font-size:12px;color:#8b949e;font-weight:400;letter-spacing:1px;margin:0 0 8px}
+  .seg{display:flex;gap:6px;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:6px 5px;border-bottom:1px solid #21262d;text-align:left}
+  th{color:#8b949e;font-weight:400;font-size:12px}
+  .ok{color:#7ee787}
+  .no{color:#ff7b72}
+  .wait{color:#6e7681}
+  #total{margin-top:12px;padding:10px 12px;border-radius:9px;background:#161b22;border:1px solid #30363d;
+    font-size:13px;color:#c9d1d9}
+  #total b{color:#ffd479;font-size:16px}
+  #msg{position:absolute;left:18px;top:14px;font-size:14px;color:#8b949e;line-height:1.8;max-width:560px}
+  #msg b{color:#79c0ff}
+  text.w{font-family:Consolas,monospace;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Prim 与 Kruskal · 最小生成树<span>同一张带权图，两种贪心策略</span></h1>
+  <button id="prev">上一步</button>
+  <button id="next">下一步</button>
+  <button id="auto">自动播放</button>
+  <button id="reset">重来</button>
+</header>
+<main>
+  <div id="stage">
+    <svg id="g" viewBox="0 0 900 640"></svg>
+    <div id="msg"></div>
+  </div>
+  <aside>
+    <div class="seg">
+      <button id="mPrim" class="on">Prim 算法</button>
+      <button id="mKrus">Kruskal 算法</button>
+    </div>
+    <h2 id="listTitle">已选入 MST 的边</h2>
+    <table id="tbl"><tr><th>边</th><th>权值</th><th>累计</th></tr></table>
+    <div id="total">MST 总权值：<b id="wsum">0</b></div>
+  </aside>
+</main>
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var P={A:[210,110],B:[690,110],C:[450,290],D:[150,400],E:[450,560],F:[750,400]};
+var E=[
+  {a:'A',b:'C',w:1},{a:'D',b:'F',w:2},{a:'B',b:'E',w:3},{a:'C',b:'F',w:4},
+  {a:'A',b:'D',w:5},{a:'B',b:'C',w:5},{a:'C',b:'D',w:5},
+  {a:'A',b:'B',w:6},{a:'C',b:'E',w:6},{a:'E',b:'F',w:6}
+];
+function key(e){ return [e.a,e.b].sort().join('-'); }
+
+var KRUS=[ {k:'A-C',ok:true},{k:'D-F',ok:true},{k:'B-E',ok:true},{k:'C-F',ok:true},{k:'A-D',ok:false},{k:'B-C',ok:true} ];
+var PRIM=[ 'A-C','C-F','D-F','B-C','B-E' ];
+
+var mode='prim', step=0, timer=null, playing=false;
+
+function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+
+function mstEdges(){
+  if(mode==='prim') return PRIM.slice(0,Math.min(step,PRIM.length));
+  return KRUS.slice(0,step).filter(function(x){return x.ok;}).map(function(x){return x.k;});
+}
+function currentEdge(){
+  if(mode==='krus' && step>0 && step<=KRUS.length) return KRUS[step-1];
+  if(mode==='prim' && step>0 && step<=PRIM.length) return {k:PRIM[step-1],ok:true};
+  return null;
+}
+function edgeByKey(k){
+  return E.find(function(e){ return [e.a,e.b].sort().join('-')===k; });
+}
+
+function render(){
+  var svg=document.getElementById('g'); svg.innerHTML='';
+  var mst=mstEdges(), cur=currentEdge();
+  var curK=cur?[cur.k.split('-')[0],cur.k.split('-')[1]].sort().join('-'):null;
+  E.forEach(function(e){
+    var k=[e.a,e.b].sort().join('-');
+    var inMst=mst.indexOf(k)>=0;
+    var isCur=(k===curK);
+    var col=inMst?'#7ee787':(isCur? (cur.ok?'#ffd479':'#ff7b72') : '#3d5a80');
+    var w=inMst?6:(isCur?6:3.2);
+    var line=el('line',{x1:P[e.a][0],y1:P[e.a][1],x2:P[e.b][0],y2:P[e.b][1],
+      stroke:col,'stroke-width':w,'stroke-linecap':'round'});
+    if(isCur&&!cur.ok) line.setAttribute('stroke-dasharray','10 8');
+    svg.appendChild(line);
+    var mx=(P[e.a][0]+P[e.b][0])/2, my=(P[e.a][1]+P[e.b][1])/2;
+    var bg=el('rect',{x:mx-11,y:my-24,width:22,height:18,rx:4,fill:'#0d1117',opacity:.92});
+    svg.appendChild(bg);
+    var t=el('text',{x:mx,y:my-10,'text-anchor':'middle',class:'w',fill:inMst?'#7ee787':(isCur?'#ffd479':'#a9b6c6')});
+    t.textContent=e.w; svg.appendChild(t);
+  });
+  Object.keys(P).forEach(function(v){
+    svg.appendChild(el('circle',{cx:P[v][0],cy:P[v][1],r:30,fill:'#1f6feb',stroke:'#79c0ff','stroke-width':2}));
+    var t=el('text',{x:P[v][0],y:P[v][1]+7,'text-anchor':'middle','font-size':20,'font-weight':'bold',fill:'#fff'});
+    t.textContent=v; svg.appendChild(t);
+  });
+  drawTable();
+}
+
+function drawTable(){
+  var t=document.getElementById('tbl');
+  var html='<tr><th>边</th><th>权值</th><th>累计</th></tr>';
+  var sum=0;
+  if(mode==='prim'){
+    document.getElementById('listTitle').textContent='已选入 MST 的边';
+    for(var i=0;i<PRIM.length;i++){
+      var e=edgeByKey(PRIM[i]);
+      var on=i<step;
+      if(on) sum+=e.w;
+      html+='<tr><td class="'+(on?'ok':'wait')+'">'+PRIM[i]+'</td><td class="'+(on?'ok':'wait')+'">'+e.w+
+            '</td><td class="'+(on?'ok':'wait')+'">'+(on?sum:'')+'</td></tr>';
+    }
+  } else {
+    document.getElementById('listTitle').textContent='按权值排序，逐条判断';
+    for(var j=0;j<KRUS.length;j++){
+      var k=KRUS[j].k, ee=edgeByKey(k), done=j<step;
+      if(done&&KRUS[j].ok) sum+=ee.w;
+      var cls=done?(KRUS[j].ok?'ok':'no'):'wait';
+      var mark=done?(KRUS[j].ok?'✓':'✗'):'';
+      html+='<tr><td class="'+cls+'">'+k+' '+mark+'</td><td class="'+cls+'">'+ee.w+
+            '</td><td class="'+cls+'">'+(done?(KRUS[j].ok?sum:'成环'):'')+'</td></tr>';
+    }
+  }
+  t.innerHTML=html;
+  document.getElementById('wsum').textContent=sum;
+  document.getElementById('msg').innerHTML=msg();
+}
+
+function msg(){
+  if(mode==='prim'){
+    if(step===0) return '<b>Prim 算法</b>　从顶点 A 出发，每次挑一条“一端已在树里、一端在树外”的最小权边，把新顶点拉进来。';
+    var k=PRIM[step-1], e=edgeByKey(k);
+    return '<b>Prim 第 '+step+' 步</b>　从树连向外面的边中选出最小的一条 <b>'+k+'（权值 '+e.w+'）</b>，把顶点 '+k.split('-')[1]+' 并入生成树。';
+  } else {
+    if(step===0) return '<b>Kruskal 算法</b>　先把所有边按权值从小到大排序，然后依次尝试：不构成环就选入，构成环就跳过。';
+    var kk=KRUS[step-1], ee=edgeByKey(kk.k);
+    return kk.ok
+      ? '<b>Kruskal 第 '+step+' 步</b>　边 <b>'+kk.k+'（权值 '+ee.w+'）</b> 两端不在同一连通分量中，选入 MST。'
+      : '<b>Kruskal 第 '+step+' 步</b>　边 <b>'+kk.k+'（权值 '+ee.w+'）</b> 两端已经连通，加入会成环，<b>跳过</b>。';
+  }
+}
+
+function go(n){
+  var max = mode==='prim'?PRIM.length:KRUS.length;
+  step=Math.max(0,Math.min(max,n)); render();
+}
+document.getElementById('next').addEventListener('click',function(){ go(step+1); });
+document.getElementById('prev').addEventListener('click',function(){ go(step-1); });
+document.getElementById('reset').addEventListener('click',function(){ stopAuto(); go(0); });
+function stopAuto(){ playing=false; clearInterval(timer); var b=document.getElementById('auto'); b.classList.remove('on'); b.textContent='自动播放'; }
+document.getElementById('auto').addEventListener('click',function(){
+  if(playing){ stopAuto(); return; }
+  playing=true; this.classList.add('on'); this.textContent='暂停';
+  var max = mode==='prim'?PRIM.length:KRUS.length;
+  if(step>=max) go(0);
+  timer=setInterval(function(){ if(step>=max){ stopAuto(); return; } go(step+1); },1300);
+});
+document.getElementById('mPrim').addEventListener('click',function(){
+  mode='prim'; step=0; stopAuto();
+  this.classList.add('on'); document.getElementById('mKrus').classList.remove('on'); render();
+});
+document.getElementById('mKrus').addEventListener('click',function(){
+  mode='krus'; step=0; stopAuto();
+  this.classList.add('on'); document.getElementById('mPrim').classList.remove('on'); render();
+});
+
+window.__go=go; window.__mode=function(m){ document.getElementById(m==='prim'?'mPrim':'mKrus').click(); };
+render();
+})();
+</script>
+</body>
+</html>
