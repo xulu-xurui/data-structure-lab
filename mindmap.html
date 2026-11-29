@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二叉树 · 交互式思维导图</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0d1117;color:#e6edf3;
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  #top{height:56px;display:flex;align-items:center;gap:10px;padding:0 18px;
+    border-bottom:1px solid #21262d;background:#0f151c}
+  #top h1{font-size:16px;font-weight:600;color:#79c0ff;margin-right:auto;letter-spacing:.5px}
+  #top h1 span{color:#8b949e;font-size:12px;font-weight:400;margin-left:10px;letter-spacing:0}
+  button{background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:7px;
+    padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
+  button:hover{background:#1f2937;border-color:#8b949e}
+  button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+  #main{display:flex;height:calc(100% - 56px)}
+  #stage{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab}
+  #stage.drag{cursor:grabbing}
+  svg{width:100%;height:100%;display:block}
+  #panel{width:330px;border-left:1px solid #21262d;background:#0f151c;padding:20px;
+    overflow-y:auto;transition:.2s}
+  #panel h2{font-size:15px;color:#79c0ff;margin-bottom:10px;line-height:1.5}
+  #panel .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;
+    background:#1f2937;color:#8b949e;margin-bottom:12px}
+  #panel p{font-size:13.5px;line-height:1.95;color:#b1bac4}
+  #panel .hint{font-size:12px;color:#6e7681;margin-top:16px;line-height:1.8}
+  .node{cursor:pointer}
+  .leaf text{transition:opacity .2s}
+  .leaf rect{transition:fill .15s,stroke .15s}
+  .leaf:hover rect{stroke-width:2.2}
+  .leaf.sel rect{stroke-width:2.8;fill:#1f6feb33}
+  .branch text{pointer-events:none}
+  .branch rect{transition:filter .15s}
+  .branch:hover rect{filter:brightness(1.15)}
+  .link{transition:opacity .25s,stroke-width .15s}
+  .hidden{opacity:0;pointer-events:none}
+  #stage.quiz .leaf text{opacity:0}
+  #stage.quiz .leaf:hover text{opacity:1}
+  #tip{position:absolute;left:16px;bottom:14px;font-size:12px;color:#6e7681}
+  @media (max-width:820px){
+    #main{flex-direction:column}
+    #panel{width:100%;height:38%;border-left:none;border-top:1px solid #21262d}
+    #top h1 span{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>二叉树 · 交互式思维导图<span>点击分支可折叠 · 点击叶子看详解 · 可拖动缩放</span></h1>
+  <button id="btnAll">展开全部</button>
+  <button id="btnQuiz">自测模式</button>
+  <button id="btnReset">重置视图</button>
+</div>
+<div id="main">
+  <div id="stage">
+    <svg id="map"></svg>
+    <div id="tip">拖动平移 · 滚轮缩放</div>
+  </div>
+  <aside id="panel">
+    <h2>选择一个知识点</h2>
+    <div class="tag">共 6 条主线 · 24 个要点</div>
+    <p>左侧是以“二叉树”为中心的思维导图。点击六个彩色分支可以折叠或展开；点击任意浅色方框，这里会显示该要点的解释与易错点。</p>
+    <p class="hint">提示：开启“自测模式”后，叶子文字会被隐藏，鼠标移上去才显示 —— 适合考前自测。</p>
+  </aside>
+</div>
+<script>
+(function(){
+'use strict';
+var DATA=[
+ {side:'R',y:230,t:'定义与性质',c:'#2F6F9E',l:'#E8F2FA',items:[
+  {t:'每个节点至多两棵子树，且左右有序',d:'左右不能互换，这是二叉树与“度为 2 的普通树”最关键的区别：只有右子节点的树和只有左子节点的树是两棵不同的树。'},
+  {t:'第 i 层至多 2^(i-1) 个节点',d:'每往下一层，每个节点都分出两个，数量翻倍：第 1 层 1 个、第 2 层 2 个、第 3 层 4 个。'},
+  {t:'高 h 的二叉树至多 2^h − 1 个节点',d:'把每层最多数相加：1+2+4+…+2^(h-1) = 2^h − 1，满二叉树恰好取到这个上界。'},
+  {t:'n0 = n2 + 1；完全二叉树高 ⌊log₂n⌋+1',d:'由 n = n0+n1+n2 与边数 n−1 = n1+2n2 联立即可推出；叶子总比“分叉口”多一个。'}]},
+ {side:'R',y:600,t:'遍历',c:'#2F7A5A',l:'#E9F5EF',items:[
+  {t:'先序 DLR / 中序 LDR / 后序 LRD',d:'口诀：看“根”排第几位。中序在二叉排序树里得到升序序列，所以最常用；后序最后一个一定是根。'},
+  {t:'层次遍历：借助队列，一层推一层',d:'根入队，循环：出队一个并访问，把它的左右子节点依次入队。队列保证“先被访问的节点，其子节点也先被访问”。'},
+  {t:'递归 ↔ 显式栈（后序需 last 标记）',d:'后序出栈前必须确认右子树已经访问过，否则会重复进入右子树造成死循环；last 就是用来区分“还没做”和“刚做完”。'},
+  {t:'先序+中序、后序+中序可唯一还原',d:'先序第一个是根，在中序里分成左右两段，再对两段递归；后序则从最后一个元素开始定根。'}]},
+ {side:'R',y:970,t:'应用',c:'#7A5AA6',l:'#F1EDF8',items:[
+  {t:'哈夫曼树与哈夫曼编码（WPL 最小）',d:'每次从森林里取两个权值最小的合并成新父节点；结果是“大权近根、小权远根”，总代价 WPL 最小，且没有度为 1 的节点。'},
+  {t:'二叉排序树 / 平衡二叉树',d:'左小右大，中序有序；查找平均 O(log n)，但当树退化成斜树时会退化为 O(n)，所以需要平衡。'},
+  {t:'表达式树：求值、生成前缀后缀式',d:'叶子是操作数、内部节点是运算符；先序=前缀式、中序=中缀式、后序=后缀式（逆波兰）。'},
+  {t:'堆：完全二叉树的顺序存储',d:'用数组存完全二叉树，下标 2i、2i+1 直接算父子；建堆 O(n)，插入删除 O(log n)，用于优先队列与堆排序。'}]},
+ {side:'L',y:230,t:'存储结构',c:'#8A6A24',l:'#F8F2E2',items:[
+  {t:'顺序存储：数组，左 2i 右 2i+1 父 ⌊i/2⌋',d:'按层序编号放进一维数组。完全二叉树不浪费空间；一般二叉树会留下大量空位，最坏要占 2^h − 1 个格子。'},
+  {t:'链式存储：data + lchild + rchild',d:'二叉链表，每个节点三个域。n 个节点共 2n 个指针域，其中 n−1 个指向孩子。'},
+  {t:'n 个节点有 n+1 个空指针 → 线索二叉树',d:'把空指针利用起来指向前驱/后继，中序线索化后不用栈也能遍历，节省空间。'},
+  {t:'三叉链表：多一个 parent 指针',d:'需要频繁“由子找父”时使用；普通二叉链表只能由父找子。'}]},
+ {side:'L',y:600,t:'特殊二叉树',c:'#9A4A6A',l:'#F8EAF0',items:[
+  {t:'满二叉树：每层都满，共 2^h − 1 个',d:'高度为 h 时节点数恰好取到最大值，叶子全部集中在最下一层。'},
+  {t:'完全二叉树：最后一层从左连续填',d:'除最后一层外每层都满，最后一层从左往右连续、中间不能空缺；编号与同高度满二叉树一一对应。'},
+  {t:'平衡二叉树：左右子树高度差 ≤ 1',d:'对每个节点都成立。满二叉树一定平衡，完全二叉树不一定平衡，平衡树也不一定完整。'},
+  {t:'斜树：退化成链表，高度 = n',d:'每层只有一个节点，递归遍历深度达到 n，容易爆栈；查找也退化为 O(n)。'}]},
+ {side:'L',y:970,t:'建树与还原',c:'#4A6A8A',l:'#E9EEF4',items:[
+  {t:'先序扩展序列建树，# 表示空',d:'读一个字符：是 # 就返回空，否则建节点并递归建左、右子树，例如 ABD##E##CF###。'},
+  {t:'游标必须用 *int 传递，三处递归共享',d:'若用普通的 int 值传递，每次递归都是副本，会一直读同一个字符，建出来的树完全不对。'},
+  {t:'先序+中序：定根、分左右区间',d:'先序首元素定根，在中序中找到位置，左边是左子树、右边是右子树，递归处理，时间 O(n)。'},
+  {t:'先序+后序无法唯一确定',d:'两个序列都只能确定根，无法确定左右子树的划分，所以答案是“不唯一”。'}]}
+];
+
+var SVG='http://www.w3.org/2000/svg';
+var svg=document.getElementById('svg')||document.getElementById('map');
+var stage=document.getElementById('stage');
+var panel=document.getElementById('panel');
+var W=2120,H=1240;
+svg.setAttribute('viewBox','0 50 2090 1150');
+svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+
+// 文本宽度测量
+var cvs=document.createElement('canvas'), ctx=cvs.getContext('2d');
+function tw(s,size){ ctx.font=size+'px "Microsoft YaHei",sans-serif'; return ctx.measureText(s).width; }
+
+function el(tag,attrs){ var e=document.createElementNS(SVG,tag); for(var k in attrs) e.setAttribute(k,attrs[k]); return e; }
+function roundRect(x,y,w,h,r,fill,stroke,sw){
+  var g=el('g',{});
+  g.appendChild(el('rect',{x:x,y:y,width:w,height:h,rx:r,fill:fill,stroke:stroke,'stroke-width':sw||1.2}));
+  return g;
+}
+
+var rootX=880, rootY=560, rootW=280, rootH=96;
+var rootMidY=rootY+rootH/2;
+var nodes=[], links=[];
+
+// 根
+var rg=el('g',{class:'node'});
+rg.appendChild(el('rect',{x:rootX,y:rootY,width:rootW,height:rootH,rx:22,fill:'#2F5597',stroke:'#22406E','stroke-width':2}));
+var t1=el('text',{x:rootX+rootW/2,y:rootY+44,'text-anchor':'middle','font-size':36,'font-weight':'bold',fill:'#fff'}); t1.textContent='二叉树'; rg.appendChild(t1);
+var t2=el('text',{x:rootX+rootW/2,y:rootY+76,'text-anchor':'middle','font-size':16,fill:'#C9DCF5'}); t2.textContent='（树与二叉树 · 核心知识）'; rg.appendChild(t2);
+svg.appendChild(rg);
+
+DATA.forEach(function(b,bi){
+  var isR=b.side==='R';
+  var bw=210,bh=72,bx=isR?1340:540,by=b.y-bh/2;
+  var sx=isR?rootX+rootW:rootX, ex=isR?bx:bx+bw;
+  var c1=isR?sx+110:sx-110, c2=isR?ex-110:ex+110;
+  var path=el('path',{d:'M '+sx+' '+rootMidY+' C '+c1+' '+rootMidY+', '+c2+' '+b.y+', '+ex+' '+b.y,
+    fill:'none',stroke:b.c,'stroke-width':3.6,opacity:.9,'stroke-linecap':'round','class':'link'});
+  svg.appendChild(path);
+  svg.appendChild(el('circle',{cx:sx,cy:rootMidY,r:4.5,fill:b.c}));
+
+  var bg=el('g',{class:'node branch'});
+  bg.appendChild(el('rect',{x:bx,y:by,width:bw,height:bh,rx:16,fill:b.c}));
+  var bt=el('text',{x:bx+bw/2,y:by+bh/2+9,'text-anchor':'middle','font-size':26,'font-weight':'bold',fill:'#fff'});
+  bt.textContent=b.t; bg.appendChild(bt);
+  // 折叠按钮提示
+  var ct=el('text',{x:bx+bw/2,y:by+bh+20,'text-anchor':'middle','font-size':13,fill:b.c,opacity:.85});
+  ct.textContent='点击折叠'; ct.setAttribute('class','foldTip');
+  bg.appendChild(ct);
+  svg.appendChild(bg);
+
+  var leafG=el('g',{});
+  var ih=46,gap=15;
+  var top=b.y-(b.items.length*ih+(b.items.length-1)*gap)/2;
+  var edge=isR?bx+bw+70:bx-70;
+  b.items.forEach(function(it,i){
+    var w=Math.min(450,tw(it.t,19)+42);
+    var x0=isR?edge:edge-w, y0=top+i*(ih+gap);
+    var from=isR?bx+bw:bx, to=isR?x0:x0+w, mx=(from+to)/2, my=y0+ih/2;
+    var lp=el('path',{d:'M '+from+' '+b.y+' C '+mx+' '+b.y+', '+mx+' '+my+', '+to+' '+my,
+      fill:'none',stroke:b.c,'stroke-width':1.7,opacity:.45,'class':'link'});
+    leafG.appendChild(lp);
+    var g=el('g',{class:'node leaf'});
+    g.appendChild(el('rect',{x:x0,y:y0,width:w,height:ih,rx:11,fill:'#161e28',stroke:b.c,'stroke-width':1.4}));
+    var tx=el('text',{x:x0+w/2,y:y0+ih/2+6,'text-anchor':'middle','font-size':19,fill:'#d6dee8'});
+    tx.textContent=it.t; g.appendChild(tx);
+    g.addEventListener('click',function(ev){ ev.stopPropagation(); selectLeaf(g,it,b); });
+    leafG.appendChild(g);
+    it._g=g; it._links=[lp];
+  });
+  b._leafG=leafG; b._path=path; b._tip=ct; b._collapsed=false;
+  svg.appendChild(leafG);
+
+  bg.addEventListener('click',function(ev){
+    ev.stopPropagation();
+    b._collapsed=!b._collapsed;
+    leafG.style.transition='opacity .25s';
+    leafG.style.opacity=b._collapsed?0:1;
+    leafG.style.pointerEvents=b._collapsed?'none':'auto';
+    ct.textContent=b._collapsed?'点击展开':'点击折叠';
+  });
+});
+
+var current=null;
+function selectLeaf(g,it,b){
+  if(current) current.classList.remove('sel');
+  current=g; g.classList.add('sel');
+  panel.innerHTML='<h2>'+esc(it.t)+'</h2>'+
+    '<div class="tag" style="background:'+b.c+'22;color:'+b.c+'">'+esc(b.t)+'</div>'+
+    '<p>'+esc(it.d)+'</p>'+
+    '<p class="hint">收起分支：点击“'+esc(b.t)+'”这个彩色方块；<br>再看别的：直接点其它方框。</p>';
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// 平移缩放
+var view={x:0,y:0,k:1};
+function apply(){ svg.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')'; svg.style.transformOrigin='center'; }
+var drag=null;
+stage.addEventListener('mousedown',function(e){ drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y}; stage.classList.add('drag'); });
+window.addEventListener('mousemove',function(e){
+  if(!drag) return;
+  view.x=drag.vx+(e.clientX-drag.x); view.y=drag.vy+(e.clientY-drag.y); apply();
+});
+window.addEventListener('mouseup',function(){ drag=null; stage.classList.remove('drag'); });
+stage.addEventListener('wheel',function(e){
+  e.preventDefault();
+  var k=Math.max(0.5,Math.min(2.5,view.k*(e.deltaY>0?0.92:1.08)));
+  view.k=k; apply();
+},{passive:false});
+
+// 触摸
+var touch=null, dist0=0;
+stage.addEventListener('touchstart',function(e){
+  if(e.touches.length===1){ touch={x:e.touches[0].clientX,y:e.touches[0].clientY,vx:view.x,vy:view.y}; }
+  else if(e.touches.length===2){ dist0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); }
+},{passive:true});
+stage.addEventListener('touchmove',function(e){
+  if(e.touches.length===1&&touch){ var t=e.touches[0]; view.x=touch.vx+(t.clientX-touch.x); view.y=touch.vy+(t.clientY-touch.y); apply(); }
+  else if(e.touches.length===2&&dist0){ var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    view.k=Math.max(.5,Math.min(2.5,view.k*(d/dist0))); dist0=d; apply(); }
+},{passive:true});
+stage.addEventListener('touchend',function(){ touch=null; dist0=0; });
+
+// 按钮
+document.getElementById('btnAll').addEventListener('click',function(){
+  var allClosed=DATA.every(function(b){ return b._collapsed; });
+  DATA.forEach(function(b){
+    b._collapsed=!allClosed;
+    b._leafG.style.opacity=allClosed?1:0;
+    b._leafG.style.pointerEvents=allClosed?'auto':'none';
+    b._tip.textContent=allClosed?'点击折叠':'点击展开';
+  });
+  this.textContent=allClosed?'收起全部':'展开全部';
+});
+document.getElementById('btnQuiz').addEventListener('click',function(){
+  var on=stage.classList.toggle('quiz');
+  this.classList.toggle('on',on);
+  this.textContent=on?'退出自测':'自测模式';
+});
+document.getElementById('btnReset').addEventListener('click',function(){
+  view={x:0,y:0,k:1}; apply();
+  DATA.forEach(function(b){ b._collapsed=false; b._leafG.style.opacity=1; b._leafG.style.pointerEvents='auto'; b._tip.textContent='点击折叠'; });
+  document.getElementById('btnAll').textContent='展开全部';
+  if(current){ current.classList.remove('sel'); current=null; }
+});
+window.__DATA=DATA;
+})();
+</script>
+</body>
+</html>
