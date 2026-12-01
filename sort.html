@@ -2,64 +2,98 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>排序算法动画演示</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{height:100vh;display:flex;flex-direction:column;background:#0d1117;color:#e6edf3;
-    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;overflow:hidden}
-  header{height:54px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid #21262d;background:#0f151c;flex-wrap:wrap}
-  header h1{font-size:15px;color:#79c0ff;margin-right:auto;font-weight:600}
-  button{background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:7px;padding:5px 10px;
-    font-size:12.5px;cursor:pointer;font-family:inherit}
+  html,body{height:100%;background:#0d1117;color:#e6edf3;overflow:hidden;
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column}
+  header{background:#0f151c;border-bottom:1px solid #21262d;padding:8px 14px;display:flex;flex-direction:column;gap:7px}
+  .row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  h1{font-size:15px;color:#79c0ff;font-weight:600;margin-right:auto;white-space:nowrap}
+  button{background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:7px;padding:6px 11px;
+    font-size:12.5px;cursor:pointer;font-family:inherit;touch-action:manipulation}
   button:hover{background:#1f2937}
   button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
-  main{flex:1;display:flex;min-height:0}
-  #stage{flex:1;position:relative}
-  canvas{width:100%;height:100%;display:block}
-  aside{width:330px;border-left:1px solid #21262d;padding:16px;background:#0f151c;overflow:auto}
+  button.ar.on{background:#8957e5;border-color:#8957e5}
+  input[type=text]{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;border-radius:7px;
+    padding:6px 9px;font-size:12.5px;font-family:Consolas,monospace;width:200px}
+  input[type=range]{width:110px;accent-color:#1f6feb}
+  label{font-size:12px;color:#8b949e;display:flex;align-items:center;gap:5px}
+  main{flex:1;display:flex;min-height:0;position:relative}
+  #stage{flex:1;position:relative;overflow:hidden;background:#0d1117}
+  #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;transform:scaleX(-1)}
+  body.ar #cam{display:block}
+  body.ar #stage{background:#000}
+  canvas{position:relative;width:100%;height:100%;display:block}
+  aside{width:320px;border-left:1px solid #21262d;padding:16px;background:#0f151c;overflow:auto;flex:0 0 auto}
   aside h2{font-size:12px;color:#8b949e;font-weight:400;letter-spacing:1px;margin:0 0 8px}
-  #msg{font-size:13.5px;line-height:1.9;color:#c9d1d9;min-height:96px}
+  #msg{font-size:13.5px;line-height:1.85;color:#c9d1d9;min-height:110px}
   #msg b{color:#79c0ff}
-  .stat{margin-top:12px;font-size:12.5px;color:#8b949e;line-height:2}
+  .stat{margin-top:12px;font-size:12.5px;color:#8b949e;line-height:2;
+    font-variant-numeric:tabular-nums}
   .stat b{color:#ffd479;font-family:Consolas,monospace}
   #legend{margin-top:14px;font-size:12px;color:#8b949e;line-height:2}
-  .k{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+  .k{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  #arTip{position:absolute;left:14px;bottom:12px;font-size:12px;color:#ffd479;display:none}
+  body.ar #arTip{display:block}
+  @media (max-width:820px){
+    main{flex-direction:column}
+    aside{width:100%;height:34%;border-left:none;border-top:1px solid #21262d;padding:10px 14px}
+    #msg{min-height:0;font-size:12.5px}
+    .stat{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+    input[type=text]{width:130px}
+    h1{font-size:13px}
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>排序算法动画演示</h1>
-  <button class="alg on" data-a="insert">直接插入</button>
-  <button class="alg" data-a="binary">折半插入</button>
-  <button class="alg" data-a="shell">希尔排序</button>
-  <button class="alg" data-a="table">表插入</button>
-  <button class="alg" data-a="select">简单选择</button>
-  <button class="alg" data-a="heap">堆排序</button>
-  <button id="prev">上一步</button>
-  <button id="next">下一步</button>
-  <button id="auto">自动播放</button>
-  <button id="reset">重来</button>
+  <div class="row">
+    <h1>排序算法动画演示</h1>
+    <button class="alg on" data-a="insert">直接插入</button>
+    <button class="alg" data-a="binary">折半插入</button>
+    <button class="alg" data-a="shell">希尔排序</button>
+    <button class="alg" data-a="table">表插入</button>
+    <button class="alg" data-a="select">简单选择</button>
+    <button class="alg" data-a="heap">堆排序</button>
+  </div>
+  <div class="row">
+    <button id="prev">上一步</button>
+    <button id="next">下一步</button>
+    <button id="auto">自动播放</button>
+    <button id="reset">重来</button>
+    <label>速度 <input type="range" id="spd" min="0.4" max="3" step="0.1" value="1"><span id="spdv">1.0×</span></label>
+    <input type="text" id="data" value="49,38,65,97,76,13,27,49" title="用逗号分隔的整数，2~12 个">
+    <button id="apply">应用数据</button>
+    <button id="rand">随机</button>
+    <button id="ar" class="ar">AR 模式</button>
+  </div>
 </header>
 <main>
-  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="stage">
+    <video id="cam" autoplay muted playsinline></video>
+    <canvas id="cv"></canvas>
+    <div id="arTip">AR 模式：把手机对准课本，排序动画叠加在画面上（左右镜像是前置摄像头的正常现象）</div>
+  </div>
   <aside>
     <h2>当前步骤</h2>
     <div id="msg">—</div>
     <h2 style="margin-top:14px">统计</h2>
-    <div class="stat">比较次数：<b id="cmp">0</b><br>移动次数：<b id="mov">0</b><br>步骤：<b id="sp">0 / 0</b></div>
+    <div class="stat">比较 <b id="cmp">0</b> 次　移动 <b id="mov">0</b> 次　步骤 <b id="sp">0 / 0</b></div>
     <div id="legend">
       <div><span class="k" style="background:#2f6f9e"></span>未排序</div>
-      <div><span class="k" style="background:#ffd479"></span>正在比较</div>
-      <div><span class="k" style="background:#ff7b72"></span>正在移动 / 交换</div>
-      <div><span class="k" style="background:#3fb950"></span>已排好序</div>
+      <div><span class="k" style="background:#ffd479"></span>正在比较 / 移动</div>
+      <div><span class="k" style="background:#ff7b72"></span>正在交换</div>
+      <div><span class="k" style="background:#3fb950"></span>已确定位置</div>
     </div>
   </aside>
 </main>
 <script>
 (function(){
 'use strict';
-var BASE=[49,38,65,97,76,13,27,49];
+var BASE=(window.__BASE||[49,38,65,97,76,13,27,49]);
 
 function clone(a){ return a.slice(); }
 function push(st,arr,hi,msg,extra){
@@ -169,7 +203,7 @@ function genSelect(base){
       P([m,j],'比较 a['+j+']='+a[j]+' 与当前最小 a['+m+']='+a[m]+'。');
       if(a[j]<a[m]) m=j;
     }
-    if(m!==i){ var t=a[i]; a[i]=a[m]; a[m]=t; mov+=3; sortedN=i+1; P([i,m],'交换 a['+i+'] 与 a['+m+']，第 '+(i+1)+' 个位置确定。'); }
+    if(m!==i){ var t=a[i]; a[i]=a[m]; a[m]=t; mov+=3; sortedN=i+1; push(st,a,[i,m],'交换 a['+i+'] 与 a['+m+']，第 '+(i+1)+' 个位置确定。',{cmp:cmp,mov:mov,sortedCount:sortedN,swap:[i,m]}); }
     else { sortedN=i+1; P([i],'a['+i+'] 已是最小，不动，第 '+(i+1)+' 个位置确定。'); }
   }
   sortedN=n; P([],'排序完成。');
@@ -209,41 +243,65 @@ function genHeap(base){
 }
 
 var GENS={insert:genInsert,binary:genBinary,shell:genShell,table:genTable,select:genSelect,heap:genHeap};
+
+
+var GENS={insert:genInsert,binary:genBinary,shell:genShell,table:genTable,select:genSelect,heap:genHeap};
 var NAMES={insert:'直接插入排序',binary:'折半插入排序',shell:'希尔排序',table:'表插入排序',select:'简单选择排序',heap:'堆排序'};
 
-var alg='insert', steps=[], idx=0, timer=null, playing=false;
+var alg='insert', steps=[], idx=0, timer=null, playing=false, speed=1;
 var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+var disp=null, raf=null;
 
-function build(){ steps=GENS[alg](BASE); idx=0; render(); }
+function build(){ steps=GENS[alg](BASE); idx=0; disp=null; render(true); }
 
-function resize(){
-  var r=cv.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
-  cv.width=r.width*dpr; cv.height=r.height*dpr;
+function fit(){
+  var r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.max(1,Math.round(r.width*dpr)); cv.height=Math.max(1,Math.round(r.height*dpr));
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  render();
 }
-window.addEventListener('resize',resize);
+window.addEventListener('resize',function(){ fit(); draw(); });
 
-function render(){
+function easeOut(t){ return 1-Math.pow(1-t,3); }
+
+function animateTo(){
+  var s=steps[idx], target=s.a;
+  if(!disp||disp.length!==target.length){ disp=target.slice(); draw(); return; }
+  var from=disp.slice(), t0=performance.now(), dur=Math.max(70,260/speed);
+  cancelAnimationFrame(raf);
+  function tick(t){
+    var k=Math.min(1,(t-t0)/dur), e=easeOut(k);
+    for(var i=0;i<target.length;i++) disp[i]=from[i]+(target[i]-from[i])*e;
+    draw();
+    if(k<1) raf=requestAnimationFrame(tick);
+  }
+  raf=requestAnimationFrame(tick);
+}
+
+function draw(){
   var W=cv.clientWidth, H=cv.clientHeight;
   ctx.clearRect(0,0,W,H);
   if(!steps.length) return;
   var s=steps[idx], a=s.a, n=a.length;
   var isHeap=(alg==='heap'), isTable=(alg==='table' && s.ex.next);
-  var top=isHeap?270:(isTable?220:60), bottom=H-70, mid=(top+bottom)/2, maxH=(bottom-top)/2-16;
-  var max=Math.max.apply(null,a);
-  var bw=Math.min(90,(W-80)/n);
+  var top=isHeap?270:(isTable?220:70), bottom=H-64;
+  var mid=(top+bottom)/2, maxH=(bottom-top)/2-18;
+  var max=Math.max.apply(null,a)||1;
+  var slot=(W-80)/n, bw=Math.min(86,slot*0.62);
 
-  // 表插入：把 next 链画成一条链表
+  // AR 模式下加一层半透明底板，保证可读性
+  if(document.body.classList.contains('ar')){
+    ctx.fillStyle='rgba(6,10,16,0.72)';
+    ctx.fillRect(0,0,W,H);
+  }
+
   if(isTable){
     var nx=s.ex.next, head=s.ex.head, ord=[], p0=head, guard=0;
-    while(p0!==-1 && guard++<60){ ord.push(p0); p0=nx[p0]; }
-    var cnt=Math.max(ord.length,1), bw2=Math.min(66,(W-100)/cnt), gapx=(W-100-bw2*cnt)/Math.max(1,cnt-1);
-    var y0=70;
+    while(p0!==-1&&guard++<60){ ord.push(p0); p0=nx[p0]; }
+    var cnt=Math.max(ord.length,1), bw2=Math.min(66,(W-100)/cnt),
+        gapx=(W-100-bw2*cnt)/Math.max(1,cnt-1), y0=66;
     for(var q=0;q<ord.length;q++){
       var vi=ord[q], x2=50+q*(bw2+gapx);
-      ctx.fillStyle='#101a26'; ctx.strokeStyle=(q===ord.length-1)?'#3fb950':'#3d5a80';
-      ctx.lineWidth=1.5;
+      ctx.fillStyle='#101a26'; ctx.strokeStyle=(q===ord.length-1)?'#3fb950':'#3d5a80'; ctx.lineWidth=1.5;
       ctx.beginPath(); ctx.rect(x2,y0,bw2,40); ctx.fill(); ctx.stroke();
       ctx.fillStyle='#d6dee8'; ctx.font='15px Consolas'; ctx.textAlign='center'; ctx.fillText(a[vi],x2+bw2/2,y0+25);
       ctx.fillStyle='#6e7681'; ctx.font='10px Consolas'; ctx.fillText('['+vi+']',x2+bw2/2,y0+55);
@@ -251,56 +309,55 @@ function render(){
         ctx.strokeStyle='#4a6580'; ctx.beginPath();
         ctx.moveTo(x2+bw2+3,y0+20); ctx.lineTo(x2+bw2+gapx-6,y0+20); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x2+bw2+gapx-10,y0+15); ctx.lineTo(x2+bw2+gapx-4,y0+20);
-        ctx.lineTo(x2+bw2+gapx-10,y0+25); ctx.fillStyle='#4a6580'; ctx.fill();
+        ctx.lineTo(x2+bw2+gapx-10,y0+25); ctx.closePath(); ctx.fillStyle='#4a6580'; ctx.fill();
       }
     }
     ctx.fillStyle='#8b949e'; ctx.font='11px Microsoft YaHei'; ctx.textAlign='left';
-    ctx.fillText('next 链（按指针顺序）',50,60);
+    ctx.fillText('next 链（按指针顺序）',50,54);
+  }
+
+  if(isHeap){
+    var n2=(s.ex.heapEnd!==undefined)?s.ex.heapEnd:a.length; if(n2<1) n2=1;
+    var R=17, margin=70, pos=[], cnt2=0;
+    (function inorder(j){ if(j>=n2) return; inorder(2*j+1); pos[j]=cnt2++; inorder(2*j+2); })(0);
+    var stepX=(W-2*margin)/Math.max(1,n2-1);
+    function nx2(j){ return margin+pos[j]*stepX; }
+    function ny2(j){ return 74+Math.floor(Math.log2(j+1))*62; }
+    for(var j=1;j<n2;j++){
+      var p=(j-1)>>1;
+      ctx.strokeStyle='#30363d'; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(nx2(p),ny2(p)+R); ctx.lineTo(nx2(j),ny2(j)-R); ctx.stroke();
+    }
+    for(var m=0;m<n2;m++){
+      var hl=(s.hi.indexOf(m)>=0);
+      ctx.beginPath(); ctx.arc(nx2(m),ny2(m),R,0,Math.PI*2);
+      ctx.fillStyle=(m===0)?'#3fb950':'#22304a'; ctx.fill();
+      ctx.strokeStyle=hl?'#ffd479':'#4a6580'; ctx.lineWidth=hl?2.6:1.2; ctx.stroke();
+      ctx.fillStyle='#e6edf3'; ctx.font='12px Consolas'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(a[m],nx2(m),ny2(m)+1);
+    }
+    ctx.textBaseline='alphabetic';
   }
 
   // 柱状
   for(var i=0;i<n;i++){
-    var h=(a[i]/max)*maxH;
-    var x=40+i*((W-80)/n)+( (W-80)/n - bw)/2;
-    var y=mid-h;
+    var v=(disp&&disp[i]!==undefined)?disp[i]:a[i];
+    var h=Math.max(3,(v/max)*maxH);
+    var x=40+i*slot+(slot-bw)/2, y=mid-h;
     var col='#2f6f9e';
+    if(s.ex.sortedCount!==undefined&&i<s.ex.sortedCount) col='#3fb950';
+    if(alg==='heap'&&s.ex.heapEnd!==undefined&&i>=s.ex.heapEnd) col='#3fb950';
     var isHi=(s.hi.indexOf(i)>=0);
-    if(s.ex.sortedCount!==undefined && i<s.ex.sortedCount) col='#3fb950';
-    if(alg==='heap' && s.ex.heapEnd!==undefined && i>=s.ex.heapEnd) col='#3fb950';
-    if(isHi) col='#ffd479';
-    ctx.fillStyle=col;
-    ctx.fillRect(x,y,bw,h);
-    ctx.fillStyle='#c9d1d9'; ctx.font='13px Consolas';
-    ctx.textAlign='center';
-    ctx.fillText(a[i], x+bw/2, y-8);
-    ctx.fillStyle='#6e7681'; ctx.font='11px Consolas';
-    ctx.fillText(i, x+bw/2, bottom+18);
-  }
-
-  // 堆结构（仅堆排序）：按中序位置布局，画成一棵二叉树
-  if(alg==='heap'){
-    var n2=(s.ex.heapEnd!==undefined)?s.ex.heapEnd:a.length; if(n2<1) n2=1; var R=17, margin=70;
-    var pos=[], cnt=0;
-    (function inorder(j){ if(j>=n2) return; inorder(2*j+1); pos[j]=cnt++; inorder(2*j+2); })(0);
-    var stepX=(W-2*margin)/Math.max(1,n2-1);
-    function nx(j){ return margin+pos[j]*stepX; }
-    function ny(j){ return 74+Math.floor(Math.log2(j+1))*64; }
-    for(var j=0;j<n2;j++){
-      if(j>0){
-        var p=(j-1)>>1;
-        ctx.strokeStyle='#30363d'; ctx.lineWidth=1.4;
-        ctx.beginPath(); ctx.moveTo(nx(p),ny(p)+R); ctx.lineTo(nx(j),ny(j)-R); ctx.stroke();
-      }
+    if(isHi) col=(s.ex.swap&&s.ex.swap.indexOf(i)>=0)?'#ff7b72':'#ffd479';
+    ctx.fillStyle=col; ctx.fillRect(x,y,bw,h);
+    ctx.fillStyle='#c9d1d9'; ctx.font='13px Consolas'; ctx.textAlign='center';
+    ctx.fillText(a[i],x+bw/2,y-8);
+    ctx.fillStyle='#6e7681'; ctx.font='10px Consolas';
+    ctx.fillText(i,x+bw/2,bottom+18);
+    if(isHi){ // 顶部小三角，明确指出当前操作位置
+      ctx.beginPath(); ctx.moveTo(x+bw/2-5,y-26); ctx.lineTo(x+bw/2+5,y-26); ctx.lineTo(x+bw/2,y-19);
+      ctx.closePath(); ctx.fillStyle=col; ctx.fill();
     }
-    for(var m=0;m<n2;m++){
-      ctx.beginPath(); ctx.arc(nx(m),ny(m),R,0,Math.PI*2);
-      ctx.fillStyle=(m===0)?'#3fb950':'#22304a'; ctx.fill();
-      ctx.strokeStyle=(s.hi.indexOf(m)>=0)?'#ffd479':'#4a6580';
-      ctx.lineWidth=(s.hi.indexOf(m)>=0)?2.5:1.2; ctx.stroke();
-      ctx.fillStyle='#e6edf3'; ctx.font='12px Consolas'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText(a[m],nx(m),ny(m)+1);
-    }
-    ctx.textBaseline='alphabetic';
   }
 
   document.getElementById('msg').innerHTML='<b>'+NAMES[alg]+'</b>：'+s.msg+(s.ex.gap?'　（gap='+s.ex.gap+'）':'');
@@ -309,28 +366,78 @@ function render(){
   document.getElementById('sp').textContent=(idx+1)+' / '+steps.length;
 }
 
-function go(k){ idx=Math.max(0,Math.min(steps.length-1,k)); render(); }
+function render(immediate){
+  if(immediate){ disp=steps[idx].a.slice(); draw(); return; }
+  animateTo();
+}
+function go(k){ idx=Math.max(0,Math.min(steps.length-1,k)); render(false); }
+
+/* 控件 */
 document.getElementById('next').addEventListener('click',function(){ go(idx+1); });
 document.getElementById('prev').addEventListener('click',function(){ go(idx-1); });
 document.getElementById('reset').addEventListener('click',function(){ stop(); go(0); });
 function stop(){ playing=false; clearInterval(timer); var b=document.getElementById('auto'); b.classList.remove('on'); b.textContent='自动播放'; }
-document.getElementById('auto').addEventListener('click',function(){
-  if(playing){ stop(); return; }
-  playing=true; this.classList.add('on'); this.textContent='暂停';
+function startAuto(){
+  playing=true; var b=document.getElementById('auto'); b.classList.add('on'); b.textContent='暂停';
   if(idx>=steps.length-1) go(0);
-  timer=setInterval(function(){ if(idx>=steps.length-1){ stop(); return; } go(idx+1); },700);
+  timer=setInterval(function(){ if(idx>=steps.length-1){ stop(); return; } go(idx+1); }, 900/speed);
+}
+document.getElementById('auto').addEventListener('click',function(){ if(playing) stop(); else startAuto(); });
+document.getElementById('spd').addEventListener('input',function(){
+  speed=parseFloat(this.value); document.getElementById('spdv').textContent=speed.toFixed(1)+'×';
+  if(playing){ clearInterval(timer); startAuto(); }
 });
-Array.prototype.forEach.call(document.querySelectorAll('.alg'),function(b){
-  b.addEventListener('click',function(){
-    var bs=document.querySelectorAll('.alg'); for(var z=0;z<bs.length;z++){ bs[z].classList.remove('on'); }
-    b.classList.add('on'); alg=b.getAttribute('data-a'); stop(); build();
+var algs=document.querySelectorAll('.alg');
+for(var z=0;z<algs.length;z++){
+  algs[z].addEventListener('click',function(){
+    for(var q=0;q<algs.length;q++) algs[q].classList.remove('on');
+    this.classList.add('on'); alg=this.getAttribute('data-a'); stop(); build();
   });
+}
+function applyData(list){
+  if(list.length<2) return alert('至少需要 2 个数字');
+  if(list.length>12) list=list.slice(0,12);
+  window.__BASE=list; BASE=list; stop(); build();
+}
+document.getElementById('apply').addEventListener('click',function(){
+  var v=document.getElementById('data').value.split(/[^0-9-]+/).filter(function(s){return s!=='';}).map(Number);
+  applyData(v);
+});
+document.getElementById('rand').addEventListener('click',function(){
+  var n=6+Math.floor(Math.random()*4), r=[];
+  for(var i=0;i<n;i++) r.push(5+Math.floor(Math.random()*90));
+  document.getElementById('data').value=r.join(',');
+  applyData(r);
+});
+
+/* AR */
+var stream=null;
+document.getElementById('ar').addEventListener('click',function(){
+  var btn=this;
+  if(stream){
+    stream.getTracks().forEach(function(t){t.stop();}); stream=null;
+    document.body.classList.remove('ar'); btn.classList.remove('on'); return;
+  }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    alert('当前环境不支持摄像头：请用 https 页面在手机或电脑上打开。'); return;
+  }
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+    .then(function(s){
+      stream=s; document.getElementById('cam').srcObject=s;
+      document.body.classList.add('ar'); btn.classList.add('on'); draw();
+    })
+    .catch(function(e){ alert('无法访问摄像头：'+e.name+'\n（需要 https 页面并允许摄像头权限）'); });
 });
 
 window.__setAlg=function(a){ document.querySelector('.alg[data-a="'+a+'"]').click(); };
 window.__go=function(k){ go(k); };
 window.__count=function(){ return steps.length; };
-resize(); build();
+window.__blend=function(a,b,t){ var A=steps[a].a, B=steps[b].a; idx=b;
+  disp=A.map(function(v,i){ return v+(B[i]-v)*t; }); draw(); };
+window.__speed=function(v){ var el=document.getElementById('spd'); el.value=v; el.dispatchEvent(new Event('input')); };
+window.__data=function(v){ document.getElementById('data').value=v.join(','); document.getElementById('apply').click(); };
+
+fit(); build();
 })();
 </script>
 </body>
