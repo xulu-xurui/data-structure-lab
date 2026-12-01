@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>排序算法动画演示</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{height:100vh;display:flex;flex-direction:column;background:#0d1117;color:#e6edf3;
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;overflow:hidden}
+  header{height:54px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid #21262d;background:#0f151c;flex-wrap:wrap}
+  header h1{font-size:15px;color:#79c0ff;margin-right:auto;font-weight:600}
+  button{background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:7px;padding:5px 10px;
+    font-size:12.5px;cursor:pointer;font-family:inherit}
+  button:hover{background:#1f2937}
+  button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+  main{flex:1;display:flex;min-height:0}
+  #stage{flex:1;position:relative}
+  canvas{width:100%;height:100%;display:block}
+  aside{width:330px;border-left:1px solid #21262d;padding:16px;background:#0f151c;overflow:auto}
+  aside h2{font-size:12px;color:#8b949e;font-weight:400;letter-spacing:1px;margin:0 0 8px}
+  #msg{font-size:13.5px;line-height:1.9;color:#c9d1d9;min-height:96px}
+  #msg b{color:#79c0ff}
+  .stat{margin-top:12px;font-size:12.5px;color:#8b949e;line-height:2}
+  .stat b{color:#ffd479;font-family:Consolas,monospace}
+  #legend{margin-top:14px;font-size:12px;color:#8b949e;line-height:2}
+  .k{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>排序算法动画演示</h1>
+  <button class="alg on" data-a="insert">直接插入</button>
+  <button class="alg" data-a="binary">折半插入</button>
+  <button class="alg" data-a="shell">希尔排序</button>
+  <button class="alg" data-a="table">表插入</button>
+  <button class="alg" data-a="select">简单选择</button>
+  <button class="alg" data-a="heap">堆排序</button>
+  <button id="prev">上一步</button>
+  <button id="next">下一步</button>
+  <button id="auto">自动播放</button>
+  <button id="reset">重来</button>
+</header>
+<main>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <aside>
+    <h2>当前步骤</h2>
+    <div id="msg">—</div>
+    <h2 style="margin-top:14px">统计</h2>
+    <div class="stat">比较次数：<b id="cmp">0</b><br>移动次数：<b id="mov">0</b><br>步骤：<b id="sp">0 / 0</b></div>
+    <div id="legend">
+      <div><span class="k" style="background:#2f6f9e"></span>未排序</div>
+      <div><span class="k" style="background:#ffd479"></span>正在比较</div>
+      <div><span class="k" style="background:#ff7b72"></span>正在移动 / 交换</div>
+      <div><span class="k" style="background:#3fb950"></span>已排好序</div>
+    </div>
+  </aside>
+</main>
+<script>
+(function(){
+'use strict';
+var BASE=[49,38,65,97,76,13,27,49];
+
+function clone(a){ return a.slice(); }
+function push(st,arr,hi,msg,extra){
+  st.push({a:clone(arr),hi:hi||[],msg:msg,ex:extra||{}});
+}
+
+/* ---------- 1 直接插入 ---------- */
+function genInsert(base){
+  var a=clone(base), st=[], cmp=0, mov=0;
+  push(st,a,[],'初始序列，从第 2 个元素开始，把它插入前面已排好序的部分。',{cmp:0,mov:0});
+  for(var i=1;i<a.length;i++){
+    var t=a[i], j=i-1;
+    push(st,a,[i],'取出第 '+(i+1)+' 个元素 '+t+'，准备插入前面的有序区。',{cmp:cmp,mov:mov});
+    while(j>=0){
+      cmp++;
+      push(st,a,[j,j+1],'比较 '+a[j]+' 与 '+t+'：'+(a[j]>t?'大于，后移':'不大于，找到插入位置'),{cmp:cmp,mov:mov});
+      if(a[j]>t){ a[j+1]=a[j]; mov++; push(st,a,[j,j+1],'把 '+a[j]+' 后移一位。',{cmp:cmp,mov:mov}); j--; }
+      else break;
+    }
+    a[j+1]=t; mov++;
+    push(st,a,[j+1],'插入 '+t+'，前 '+(i+1)+' 个元素有序。',{cmp:cmp,mov:mov});
+  }
+  push(st,a,[],'排序完成。',{cmp:cmp,mov:mov});
+  return st;
+}
+
+/* ---------- 2 折半插入 ---------- */
+function genBinary(base){
+  var a=clone(base), st=[], cmp=0, mov=0;
+  push(st,a,[],'初始序列。与直接插入的区别：找插入位置时用折半查找，减少比较次数。',{cmp:0,mov:0});
+  for(var i=1;i<a.length;i++){
+    var t=a[i], lo=0, hi=i-1;
+    push(st,a,[i],'取出 '+t+'，在 0~'+(i-1)+' 的范围内折半查找插入位置。',{cmp:cmp,mov:mov});
+    while(lo<=hi){
+      var mid=(lo+hi)>>1; cmp++;
+      push(st,a,[mid,hi],'比较中间元素 a['+mid+']='+a[mid]+' 与 '+t+'。',{cmp:cmp,mov:mov});
+      if(a[mid]>t) hi=mid-1; else lo=mid+1;
+    }
+    push(st,a,[lo],'找到插入位置 '+lo+'，后面的元素整体后移。',{cmp:cmp,mov:mov});
+    for(var k=i-1;k>=lo;k--){ a[k+1]=a[k]; mov++; }
+    a[lo]=t; mov++;
+    push(st,a,[lo],'把 '+t+' 放到位置 '+lo+'。',{cmp:cmp,mov:mov});
+  }
+  push(st,a,[],'排序完成。',{cmp:cmp,mov:mov});
+  return st;
+}
+
+/* ---------- 3 希尔 ---------- */
+function genShell(base){
+  var a=clone(base), st=[], cmp=0, mov=0, n=a.length;
+  var gaps=[4,2,1];
+  push(st,a,[],'初始序列。希尔排序：按增量分组做插入排序，增量逐步缩小到 1。',{cmp:0,mov:0});
+  gaps.forEach(function(g){
+    push(st,a,[],'增量 gap = '+g+'：把相隔 '+g+' 的元素分成一组。',{cmp:cmp,mov:mov,gap:g});
+    for(var i=g;i<n;i++){
+      var t=a[i], j=i-g;
+      while(j>=0){
+        cmp++;
+        push(st,a,[j,j+g],'同组比较 a['+j+']='+a[j]+' 与 '+t+'。',{cmp:cmp,mov:mov,gap:g});
+        if(a[j]>t){ a[j+g]=a[j]; mov++; push(st,a,[j,j+g],'后移 '+a[j]+'。',{cmp:cmp,mov:mov,gap:g}); j-=g; }
+        else break;
+      }
+      a[j+g]=t; mov++;
+      push(st,a,[j+g],'插入 '+t+'。',{cmp:cmp,mov:mov,gap:g});
+    }
+  });
+  push(st,a,[],'排序完成。',{cmp:cmp,mov:mov});
+  return st;
+}
+
+/* ---------- 4 表插入 ---------- */
+function genTable(base){
+  var a=clone(base), n=a.length, st=[], cmp=0, mov=0, next=new Array(n).fill(-1), head=0;
+  function P(hi,msg){ push(st,a,hi,msg,{cmp:cmp,mov:mov,next:next.slice(),head:head}); }
+  P([],'表插入排序：元素不移动，只修改 next 指针，最后再一次性重排。');
+  for(var i=1;i<n;i++){
+    cmp++;
+    P([i,head],'取出 a['+i+']='+a[i]+'，从表头 a['+head+'] 开始沿 next 链找位置。');
+    if(a[i]<a[head]){ next[i]=head; head=i; P([i],a[i]+' 比表头还小，插到表头。'); continue; }
+    var p=head;
+    while(next[p]!==-1 && a[next[p]]<=a[i]){
+      cmp++;
+      P([p,next[p]],'a['+next[p]+']='+a[next[p]]+' 不大于 '+a[i]+'，指针沿链后移。');
+      p=next[p];
+    }
+    next[i]=next[p]; next[p]=i;
+    P([i],'把 '+a[i]+' 插到 a['+p+'] 之后，只改指针，不移动元素。');
+  }
+  var order=[], p=head;
+  while(p!==-1){ order.push(p); p=next[p]; }
+  P(order,'链表里已经是有序序列，按 next 的顺序重排数组。');
+  var sorted=order.map(function(k){ return a[k]; });
+  for(var q=0;q<n;q++){ a[q]=sorted[q]; mov++; }
+  P([],'重排完成，排序结束。');
+  return st;
+}
+
+/* ---------- 5 简单选择 ---------- */
+function genSelect(base){
+  var a=clone(base), n=a.length, st=[], cmp=0, mov=0, sortedN=0;
+  function P(hi,msg){ push(st,a,hi,msg,{cmp:cmp,mov:mov,sortedCount:(sortedN>0?sortedN:undefined)}); }
+  P([],'初始序列。每轮从未排序部分选出最小的，放到未排序部分的最前面。');
+  for(var i=0;i<n-1;i++){
+    var m=i;
+    for(var j=i+1;j<n;j++){
+      cmp++;
+      P([m,j],'比较 a['+j+']='+a[j]+' 与当前最小 a['+m+']='+a[m]+'。');
+      if(a[j]<a[m]) m=j;
+    }
+    if(m!==i){ var t=a[i]; a[i]=a[m]; a[m]=t; mov+=3; sortedN=i+1; P([i,m],'交换 a['+i+'] 与 a['+m+']，第 '+(i+1)+' 个位置确定。'); }
+    else { sortedN=i+1; P([i],'a['+i+'] 已是最小，不动，第 '+(i+1)+' 个位置确定。'); }
+  }
+  sortedN=n; P([],'排序完成。');
+  return st;
+}
+
+/* ---------- 6 堆排序 ---------- */
+function genHeap(base){
+  var a=clone(base), n=a.length, st=[], cmp=0, mov=0, heapEnd=n;
+  function P(hi,msg){ push(st,a,hi,msg,{cmp:cmp,mov:mov,heapEnd:heapEnd}); }
+  function sift(i,len){
+    var t=a[i];
+    for(var c=2*i+1;c<len;c=2*i+1){
+      cmp++;
+      if(c+1<len && a[c+1]>a[c]) c++;
+      if(a[c]>t){ a[i]=a[c]; mov++; i=c; P([i,c],'子节点 '+a[c]+' 更大，上移。'); }
+      else break;
+    }
+    a[i]=t; mov++;
+  }
+  P([],'初始序列。堆排序：先建成大根堆，再反复把堆顶与末尾交换、重新调整。');
+  for(var i=Math.floor(n/2)-1;i>=0;i--){
+    sift(i,n);
+    P([i],'从 a['+i+'] 开始向下调整，使以它为根的子树成为大根堆。');
+  }
+  P([0],'大根堆建成：堆顶是最大值 '+a[0]+'。');
+  for(var end=n-1;end>0;end--){
+    var t=a[0]; a[0]=a[end]; a[end]=t; mov+=3;
+    heapEnd=end;
+    P([0,end],'把堆顶 '+a[end]+' 交换到末尾，末尾元素归位，堆的范围缩小到前 '+end+' 个。');
+    sift(0,end);
+    P([],'重新调整前 '+end+' 个元素为大根堆。');
+  }
+  heapEnd=0;
+  P([],'排序完成。');
+  return st;
+}
+
+var GENS={insert:genInsert,binary:genBinary,shell:genShell,table:genTable,select:genSelect,heap:genHeap};
+var NAMES={insert:'直接插入排序',binary:'折半插入排序',shell:'希尔排序',table:'表插入排序',select:'简单选择排序',heap:'堆排序'};
+
+var alg='insert', steps=[], idx=0, timer=null, playing=false;
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+
+function build(){ steps=GENS[alg](BASE); idx=0; render(); }
+
+function resize(){
+  var r=cv.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+  cv.width=r.width*dpr; cv.height=r.height*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  render();
+}
+window.addEventListener('resize',resize);
+
+function render(){
+  var W=cv.clientWidth, H=cv.clientHeight;
+  ctx.clearRect(0,0,W,H);
+  if(!steps.length) return;
+  var s=steps[idx], a=s.a, n=a.length;
+  var isHeap=(alg==='heap'), isTable=(alg==='table' && s.ex.next);
+  var top=isHeap?270:(isTable?220:60), bottom=H-70, mid=(top+bottom)/2, maxH=(bottom-top)/2-16;
+  var max=Math.max.apply(null,a);
+  var bw=Math.min(90,(W-80)/n);
+
+  // 表插入：把 next 链画成一条链表
+  if(isTable){
+    var nx=s.ex.next, head=s.ex.head, ord=[], p0=head, guard=0;
+    while(p0!==-1 && guard++<60){ ord.push(p0); p0=nx[p0]; }
+    var cnt=Math.max(ord.length,1), bw2=Math.min(66,(W-100)/cnt), gapx=(W-100-bw2*cnt)/Math.max(1,cnt-1);
+    var y0=70;
+    for(var q=0;q<ord.length;q++){
+      var vi=ord[q], x2=50+q*(bw2+gapx);
+      ctx.fillStyle='#101a26'; ctx.strokeStyle=(q===ord.length-1)?'#3fb950':'#3d5a80';
+      ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.rect(x2,y0,bw2,40); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#d6dee8'; ctx.font='15px Consolas'; ctx.textAlign='center'; ctx.fillText(a[vi],x2+bw2/2,y0+25);
+      ctx.fillStyle='#6e7681'; ctx.font='10px Consolas'; ctx.fillText('['+vi+']',x2+bw2/2,y0+55);
+      if(q<ord.length-1){
+        ctx.strokeStyle='#4a6580'; ctx.beginPath();
+        ctx.moveTo(x2+bw2+3,y0+20); ctx.lineTo(x2+bw2+gapx-6,y0+20); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x2+bw2+gapx-10,y0+15); ctx.lineTo(x2+bw2+gapx-4,y0+20);
+        ctx.lineTo(x2+bw2+gapx-10,y0+25); ctx.fillStyle='#4a6580'; ctx.fill();
+      }
+    }
+    ctx.fillStyle='#8b949e'; ctx.font='11px Microsoft YaHei'; ctx.textAlign='left';
+    ctx.fillText('next 链（按指针顺序）',50,60);
+  }
+
+  // 柱状
+  for(var i=0;i<n;i++){
+    var h=(a[i]/max)*maxH;
+    var x=40+i*((W-80)/n)+( (W-80)/n - bw)/2;
+    var y=mid-h;
+    var col='#2f6f9e';
+    var isHi=(s.hi.indexOf(i)>=0);
+    if(s.ex.sortedCount!==undefined && i<s.ex.sortedCount) col='#3fb950';
+    if(alg==='heap' && s.ex.heapEnd!==undefined && i>=s.ex.heapEnd) col='#3fb950';
+    if(isHi) col='#ffd479';
+    ctx.fillStyle=col;
+    ctx.fillRect(x,y,bw,h);
+    ctx.fillStyle='#c9d1d9'; ctx.font='13px Consolas';
+    ctx.textAlign='center';
+    ctx.fillText(a[i], x+bw/2, y-8);
+    ctx.fillStyle='#6e7681'; ctx.font='11px Consolas';
+    ctx.fillText(i, x+bw/2, bottom+18);
+  }
+
+  // 堆结构（仅堆排序）：按中序位置布局，画成一棵二叉树
+  if(alg==='heap'){
+    var n2=(s.ex.heapEnd!==undefined)?s.ex.heapEnd:a.length; if(n2<1) n2=1; var R=17, margin=70;
+    var pos=[], cnt=0;
+    (function inorder(j){ if(j>=n2) return; inorder(2*j+1); pos[j]=cnt++; inorder(2*j+2); })(0);
+    var stepX=(W-2*margin)/Math.max(1,n2-1);
+    function nx(j){ return margin+pos[j]*stepX; }
+    function ny(j){ return 74+Math.floor(Math.log2(j+1))*64; }
+    for(var j=0;j<n2;j++){
+      if(j>0){
+        var p=(j-1)>>1;
+        ctx.strokeStyle='#30363d'; ctx.lineWidth=1.4;
+        ctx.beginPath(); ctx.moveTo(nx(p),ny(p)+R); ctx.lineTo(nx(j),ny(j)-R); ctx.stroke();
+      }
+    }
+    for(var m=0;m<n2;m++){
+      ctx.beginPath(); ctx.arc(nx(m),ny(m),R,0,Math.PI*2);
+      ctx.fillStyle=(m===0)?'#3fb950':'#22304a'; ctx.fill();
+      ctx.strokeStyle=(s.hi.indexOf(m)>=0)?'#ffd479':'#4a6580';
+      ctx.lineWidth=(s.hi.indexOf(m)>=0)?2.5:1.2; ctx.stroke();
+      ctx.fillStyle='#e6edf3'; ctx.font='12px Consolas'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(a[m],nx(m),ny(m)+1);
+    }
+    ctx.textBaseline='alphabetic';
+  }
+
+  document.getElementById('msg').innerHTML='<b>'+NAMES[alg]+'</b>：'+s.msg+(s.ex.gap?'　（gap='+s.ex.gap+'）':'');
+  document.getElementById('cmp').textContent=s.ex.cmp||0;
+  document.getElementById('mov').textContent=s.ex.mov||0;
+  document.getElementById('sp').textContent=(idx+1)+' / '+steps.length;
+}
+
+function go(k){ idx=Math.max(0,Math.min(steps.length-1,k)); render(); }
+document.getElementById('next').addEventListener('click',function(){ go(idx+1); });
+document.getElementById('prev').addEventListener('click',function(){ go(idx-1); });
+document.getElementById('reset').addEventListener('click',function(){ stop(); go(0); });
+function stop(){ playing=false; clearInterval(timer); var b=document.getElementById('auto'); b.classList.remove('on'); b.textContent='自动播放'; }
+document.getElementById('auto').addEventListener('click',function(){
+  if(playing){ stop(); return; }
+  playing=true; this.classList.add('on'); this.textContent='暂停';
+  if(idx>=steps.length-1) go(0);
+  timer=setInterval(function(){ if(idx>=steps.length-1){ stop(); return; } go(idx+1); },700);
+});
+Array.prototype.forEach.call(document.querySelectorAll('.alg'),function(b){
+  b.addEventListener('click',function(){
+    var bs=document.querySelectorAll('.alg'); for(var z=0;z<bs.length;z++){ bs[z].classList.remove('on'); }
+    b.classList.add('on'); alg=b.getAttribute('data-a'); stop(); build();
+  });
+});
+
+window.__setAlg=function(a){ document.querySelector('.alg[data-a="'+a+'"]').click(); };
+window.__go=function(k){ go(k); };
+window.__count=function(){ return steps.length; };
+resize(); build();
+})();
+</script>
+</body>
+</html>
